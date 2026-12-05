@@ -43,6 +43,7 @@
 #include <rex/memory/utils.h>
 #include <rex/system/xmemory.h>
 
+#include "hooks/extras.h"
 #include "portal_rex/portal_menu.h"
 
 namespace ssarecomp {
@@ -126,7 +127,11 @@ Screen CurrentScreen(rex::memory::Memory* memory) {
   if (text == kTextAskPlayer2) screen.asks = 1u;
   if (text == kTextNeedsBreak) screen.asks = 0u;
   static uint32_t last_text = 0;
-  if (text != last_text && text == kTextNeedsBreak) skylanders::PlayerSkylanderTired(0);
+  // The text names no player: the one the Nuzlocke's health watch sees out of health (extras.cpp),
+  // so in co-op player 2's knockout isn't put on player 1's Skylander; else player 1, as before.
+  if (text != last_text && text == kTextNeedsBreak) {
+    skylanders::PlayerSkylanderTired(PlayerOutOfHealth().value_or(0));
+  }
   last_text = text;
   if (text == kTextTooManySkylanders) screen.check_reason = kCheckReasonTooManySkylanders;
   for (uint32_t toys : kTextsTooManyToys) {

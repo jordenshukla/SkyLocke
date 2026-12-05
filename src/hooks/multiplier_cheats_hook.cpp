@@ -23,6 +23,7 @@
 #include <rex/ppc/context.h>
 
 #include "portal_rex/achievements_ui.h"
+#include "portal_rex/run_rules.h"
 
 namespace {
 
@@ -40,8 +41,13 @@ void Scale(PPCRegister& amount, int k, uint32_t cap, const char* what) {
 
 }  // namespace
 
-// sub_8275A440 at 0x8275A454 (mr r31,r4): r4 the gold a pickup adds.
-void GoldGainHook(PPCRegister& r4) { Scale(r4, skylanders::CheatGoldMultiplier(), 65000, "gold"); }
+// sub_8275A440 at 0x8275A454 (mr r31,r4): r4 the gold a pickup adds. In a SkyLocke run the same
+// coins also go into the run's shared wallet (portal_rex/run_rules.h AddCredits), after the
+// multiplier, so every Skylander's pickups buy the next one.
+void GoldGainHook(PPCRegister& r4) {
+  Scale(r4, skylanders::CheatGoldMultiplier(), 65000, "gold");
+  skylanders::run::AddCredits(r4.u32);
+}
 
 // sub_8275A550 at 0x8275A564 (mr r31,r4): r4 the XP an award adds.
 void XpGainHook(PPCRegister& r4) { Scale(r4, skylanders::CheatXpMultiplier(), 33000, "XP"); }
