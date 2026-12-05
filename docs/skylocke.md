@@ -30,7 +30,11 @@ A Nuzlocke with a shop economy. SkyLocke is a Nuzlocke whether or not the Nuzloc
 - **Credits** are shared by every Skylander: each coin any of them picks up also goes into one
   wallet (`GoldGainHook`, `src/hooks/multiplier_cheats_hook.cpp`, after the gold multiplier). The
   figure's own gold is left as it is.
-- **SkyLocke shop** (in Options):
+- **The SkyLocke shop** is a screen of its own in the portal menu: press **Back** on the controller (on
+  its own) or **M** on the keyboard, or pick **SkyLocke shop** in Options. At the start of a run it
+  opens by itself for the free starter. **LB / RB** switch between its tabs; each Skylander is a card
+  with its picture, tier (stars) and price, and the panel on the left shows the one chosen large.
+  **My Team** lists everyone owned, fallen ones marked. The tabs:
   - **Free starter:** at the start of a run, four offers, each of another element, from tiers 1 and 2.
     One is free.
   - **Toy Store:** six Skylanders at full price, every tier.
