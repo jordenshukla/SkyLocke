@@ -17,9 +17,11 @@
 // Nuzlocke knockouts (run_nuzlocke, thirdparty/skylanders-portal run_rules.h): the same health, per
 // player. A player is found by the user (pad) its control component keeps (object +396, the user at
 // +0x1C; extra_players_hook.cpp PlayerOfUser), so in co-op the right player's Skylander falls. A
-// knockout is a health that was above zero on the same component and has stayed at zero for
-// kKnockoutFrames frames: one frame of zero while a level loads or a Skylander is swapped doesn't
-// count. The game's own "this Skylander needs a break" text (portal_prompt_watch.cpp) still counts
+// knockout is a health that was above zero on the same component and has stayed at zero (or
+// below) for kKnockoutFrames frames, or for kKnockoutFramesGone and then the Skylander went away
+// (the game can take a knocked-out Skylander off quickly): one frame of zero while a level loads
+// or a Skylander is swapped doesn't count. On with the Nuzlocke and with SkyLocke (run_rules.h
+// PermadeathOn). The game's own "this Skylander needs a break" text (portal_prompt_watch.cpp) still counts
 // too, and asks PlayerOutOfHealth which player it was about.
 
 #include "hooks/extras.h"
@@ -33,10 +35,10 @@
 #include <rex/memory/utils.h>
 
 #include "portal_rex/portal_menu.h"
+#include "portal_rex/run_rules.h"
 
 REXCVAR_DEFINE_BOOL(cheat_no_health_loss, false, "Extras",
                     "Skylanders don't lose health (achievements don't unlock while it's on)");
-REXCVAR_DECLARE(bool, run_nuzlocke);
 
 namespace {
 
@@ -53,6 +55,8 @@ constexpr uint32_t kControlUser = 0x1C;
 constexpr uint32_t kUsers = 4;
 // About a third of a second at 60 frames a second, two thirds at 30.
 constexpr int kKnockoutFrames = 20;
+// At zero this long and then gone (another component or none): a knockout too.
+constexpr int kKnockoutFramesGone = 3;
 
 uint32_t Load32(uint8_t* base, uint32_t address) { return rex::memory::load_and_swap<uint32_t>(base + address); }
 float LoadFloat(uint8_t* base, uint32_t address) {
@@ -131,17 +135,34 @@ uint32_t PlayerOfUser(uint8_t* base, uint32_t user) {
   return 0;
 }
 
+void Knockout(uint32_t user, Watched& w, const char* how) {
+  w.fired = true;
+  REXLOG_INFO("Nuzlocke: player {}'s Skylander is out of health ({})", user + 1, how);
+  skylanders::PlayerSkylanderTired(user);
+}
+
 void WatchKnockouts(uint8_t* base) {
+  static bool announced = false;
+  if (!announced) {
+    announced = true;
+    REXLOG_INFO("Nuzlocke: watching each player's health for knockouts");
+  }
   uint32_t out = 0;
   for (uint32_t user = 0; user < kUsers; ++user) {
     Watched& w = g_watched[user];
     const uint32_t object = PlayerOfUser(base, user);
     const uint32_t health = object ? HealthComponent(base, object) : 0;
-    if (health != w.component) w = Watched{health};  // another Skylander (or none): seen afresh
+    if (health != w.component) {
+      // Gone right after its health ran out: the game took the knocked-out Skylander away.
+      if (w.alive && !w.fired && w.zero_frames >= kKnockoutFramesGone) Knockout(user, w, "taken off at zero");
+      w = Watched{health};  // another Skylander (or none): seen afresh
+    }
     if (!health) continue;
     const float full = LoadFloat(base, health + kLevelHealth) * LoadFloat(base, health + kHealthFactor);
     const float now = LoadFloat(base, health + kHealth);
-    if (!(full > 0.0f && full < 100000.0f) || !(now >= 0.0f && now <= full * 1.01f)) continue;
+    // Only plausible values (a Skylander not set up yet has zeros; a level loading, wild ones). A
+    // knockout may leave the health below zero.
+    if (!(full > 0.0f && full < 100000.0f) || !(now > -full * 4.0f && now <= full * 1.01f)) continue;
     if (now >= 0.5f) {
       w.alive = true;
       w.zero_frames = 0;
@@ -150,10 +171,11 @@ void WatchKnockouts(uint8_t* base) {
     }
     if (!w.alive) continue;  // never seen with health: not set up yet, not a knockout
     out |= 1u << user;
+    if (w.zero_frames == 0) {
+      REXLOG_INFO("Nuzlocke: player {}'s health reached {:.1f} of {:.1f}", user + 1, now, full);
+    }
     if (++w.zero_frames < kKnockoutFrames || w.fired) continue;
-    w.fired = true;
-    REXLOG_INFO("Nuzlocke: player {}'s Skylander is out of health ({:.1f} of {:.1f})", user + 1, now, full);
-    skylanders::PlayerSkylanderTired(user);
+    Knockout(user, w, "at zero");
   }
   g_out_of_health.store(out);
 }
@@ -164,7 +186,7 @@ namespace ssarecomp {
 
 void ApplyExtras(uint8_t* base) {
   if (REXCVAR_GET(cheat_no_health_loss)) KeepHealthFull(base);
-  if (REXCVAR_GET(run_nuzlocke)) {
+  if (skylanders::run::PermadeathOn()) {
     WatchKnockouts(base);
   } else {
     g_out_of_health.store(0);
