@@ -23,6 +23,13 @@
 // or a Skylander is swapped doesn't count. On with the Nuzlocke and with SkyLocke (run_rules.h
 // PermadeathOn). The game's own "this Skylander needs a break" text (portal_prompt_watch.cpp) still counts
 // too, and asks PlayerOutOfHealth which player it was about.
+//
+// SkyLocke's challenge (run_rules.h DamagePercentNow, 2026-12-07): in a level started at a harder
+// challenge, each player's Skylander takes more of every hit. The same health, per player: when it
+// went down since the last frame (on the same component), the loss is made bigger by writing the
+// health lower, before the knockout watch looks. Healing and a new Skylander are only followed. Every
+// loss counts, from enemies and from the level (falling off, hazards) alike: the game's damage code
+// (SpyroEnemyDamageRule, attribute_cheats_hook.cpp) isn't touched.
 
 #include "hooks/extras.h"
 
@@ -135,6 +142,43 @@ uint32_t PlayerOfUser(uint8_t* base, uint32_t user) {
   return 0;
 }
 
+// Each user's health after the last frame's scaling (game thread only).
+struct Scaled {
+  uint32_t component = 0;
+  float last = -1.0f;  // below zero: not seen yet
+};
+Scaled g_scaled[kUsers];
+
+void ScaleDamage(uint8_t* base, uint32_t percent) {
+  static bool logged = false;
+  for (uint32_t user = 0; user < kUsers; ++user) {
+    Scaled& s = g_scaled[user];
+    const uint32_t object = PlayerOfUser(base, user);
+    const uint32_t health = object ? HealthComponent(base, object) : 0;
+    if (health != s.component) s = Scaled{health};
+    if (!health) continue;
+    const float full = LoadFloat(base, health + kLevelHealth) * LoadFloat(base, health + kHealthFactor);
+    float now = LoadFloat(base, health + kHealth);
+    // Only plausible values, as the knockout watch takes them.
+    if (!(full > 0.0f && full < 100000.0f) || !(now > -full * 4.0f && now <= full * 1.01f)) {
+      s.last = -1.0f;
+      continue;
+    }
+    if (s.last > 0.0f && now < s.last && percent > 100) {
+      const float lost = s.last - now;
+      const float extra = lost * float(percent - 100) / 100.0f;
+      now -= extra;
+      StoreFloat(base, health + kHealth, now);
+      if (!logged) {
+        logged = true;
+        REXLOG_INFO("SkyLocke: a hit took {:.1f} health, the challenge made it {:.1f} ({} %)", lost, lost + extra,
+                    percent);
+      }
+    }
+    s.last = now;
+  }
+}
+
 void Knockout(uint32_t user, Watched& w, const char* how) {
   w.fired = true;
   REXLOG_INFO("Nuzlocke: player {}'s Skylander is out of health ({})", user + 1, how);
@@ -186,6 +230,14 @@ namespace ssarecomp {
 
 void ApplyExtras(uint8_t* base) {
   if (REXCVAR_GET(cheat_no_health_loss)) KeepHealthFull(base);
+  if (!REXCVAR_GET(cheat_no_health_loss)) {
+    const uint32_t percent = skylanders::run::DamagePercentNow();
+    if (percent > 100) {
+      ScaleDamage(base, percent);
+    } else {
+      for (Scaled& s : g_scaled) s = Scaled{};
+    }
+  }
   if (skylanders::run::PermadeathOn()) {
     WatchKnockouts(base);
   } else {

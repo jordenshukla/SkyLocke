@@ -27,9 +27,28 @@ A Nuzlocke with a shop economy. SkyLocke is a Nuzlocke whether or not the Nuzloc
 
 - Only **owned** Skylanders can be played. Any other one is locked in the menu: "You don't own it
   yet: buy it in the shops".
-- **Credits** are shared by every Skylander: each coin any of them picks up also goes into one
-  wallet (`GoldGainHook`, `src/hooks/multiplier_cheats_hook.cpp`, after the gold multiplier). The
-  figure's own gold is left as it is.
+- **Credits** are shared by every Skylander, in one wallet. They come only from **finishing a level
+  for the first time**: 400 at the Normal challenge, more at a harder one (below). Coins picked up
+  are the figure's own gold as usual and add nothing to the wallet. A level played again pays
+  nothing.
+- **Challenge:** a tab of the shop. Pick how hard your next levels are; your Skylanders take more of
+  every hit, and the level pays more:
+
+  | Challenge | Damage taken | Level pays |
+  |---|---|---|
+  | Normal | 100 % | 400 |
+  | Hard | 150 % | 600 |
+  | Brutal | 200 % | 900 |
+  | Nightmare | 300 % | 1400 |
+
+  A level takes the challenge chosen when it starts; a change in the middle counts from the next
+  level, and the shop's Challenge tab shows the one the current level is played at. How it's done
+  (`src/hooks/extras.cpp`): each frame, when a player's Skylander's health went down since the last
+  frame, the loss is made bigger by writing the health lower. Every loss counts, from enemies and
+  from the level (falling off, hazards) alike, and the hubs are never harder.
+- **The portal's tabs** become one, **Party**: the Skylanders owned in this run, each one bought or
+  won put there by itself, a row per element, fallen ones last in their row (marked FALLEN). Recent,
+  the game tabs and Magic Items are gone while SkyLocke is on.
 - **The SkyLocke shop** is a screen of its own in the portal menu. While SkyLocke is on, a gold
   **Shop** tab with the credits sits first in the menu's tab row: click it, press **LT** on the first
   tab, press **Back** on the controller (on its own) or **M** on the keyboard, or pick **SkyLocke
@@ -44,7 +63,8 @@ A Nuzlocke with a shop economy. SkyLocke is a Nuzlocke whether or not the Nuzloc
   - **Test your luck:** a claw machine. A try costs 100 credits; press to start the claw, press again
     to grab. Stopping in the green zone wins a random Skylander, anywhere else wins nothing. The claw
     swings faster with every restock.
-- The shops **restock** after every level finished for the first time. A bought Skylander leaves its
+- The shops **restock** after every level finished for the first time (also with SkyLocke on its
+  own: before, the level finish was only looked at in a Soul Gem run). A bought Skylander leaves its
   slot to the next in line. Owned and fallen Skylanders never show up.
 - The run is **over** when nobody owned is standing and the credits buy nothing (not the cheapest
   offer, not a claw try). The menu says so.
@@ -54,6 +74,7 @@ by `tests/skylocke_logic_test.cpp`):
 
 | What | Value |
 |---|---|
+| A first level finish | 400 credits × the challenge (`kLevelCredits`, `kChallenges`) |
 | Toy Store prices, tier 1 / 2 / 3 | 300 / 600 / 1000 |
 | Bargain Bin | 50 % of the Toy Store price |
 | Claw try | 100, zone 0.42 to 0.58 of the swing |
@@ -67,6 +88,12 @@ tier 2). A Skylander from an earlier game than the one being played is a tier lo
 - **Tier 3:** Drobot, Eruptor, Ghost Roaster, Hex, Lightning Rod, Spyro, Stealth Elf, Wrecking Ball.
 
 ## Not yet
+
+- **A challenge for the boss alone:** the challenge makes the whole level harder, its boss with it.
+  Making only the boss fight harder (or giving the boss more health) needs the game to say when a
+  boss fight is on, or which enemy is a boss, and that isn't found yet: a job for the developer kit
+  (a write watch on a boss's health bar, or the enemies' damage rule, SpyroEnemyDamageRule, with the
+  attacker in it).
 
 - **Real toys on a real USB portal** reach the game without the menu, so neither rule can stop
   them, as with the other run rules.
