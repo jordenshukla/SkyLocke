@@ -47,8 +47,9 @@ A Nuzlocke with a shop economy. SkyLocke is a Nuzlocke whether or not the Nuzloc
   frame, the loss is made bigger by writing the health lower. Every loss counts, from enemies and
   from the level (falling off, hazards) alike, and the hubs are never harder.
 - **The portal's tabs** become one, **Party**: the Skylanders owned in this run, each one bought or
-  won put there by itself, a row per element, fallen ones last in their row (marked FALLEN). Recent,
-  the game tabs and Magic Items are gone while SkyLocke is on.
+  won put there by itself. Its first row, **All**, has every one of them; then a row per element.
+  Fallen ones are last in their row (marked FALLEN). Recent, the game tabs and Magic Items are gone
+  while SkyLocke is on.
 - **The SkyLocke shop** is a screen of its own in the portal menu. While SkyLocke is on, a gold
   **Shop** tab with the credits sits first in the menu's tab row: click it, press **LT** on the first
   tab, press **Back** on the controller (on its own) or **M** on the keyboard, or pick **SkyLocke
