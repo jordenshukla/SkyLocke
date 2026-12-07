@@ -11,6 +11,7 @@
 // the one the game's own Lua player_obj(0).position() returns. Found 2026-10-28 with a search for
 // the Lua position's three floats behind that list, before and after a teleport.
 
+#include <cctype>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -23,8 +24,11 @@
 #include <string>
 #include <unordered_map>
 
+#include <rex/filesystem/devices/host_path_entry.h>
+#include <rex/filesystem/vfs.h>
 #include <rex/hook.h>
 #include <rex/logging.h>
+#include <rex/system/kernel_state.h>
 #include <rex/memory/utils.h>
 #include <rex/ppc/context.h>
 
@@ -33,6 +37,7 @@
 #include "hooks/free_camera_hook.h"
 #include "hooks/where_hook.h"
 #include "portal/save_medals.h"
+#include "portal_rex/file_watch.h"
 #include "portal_rex/portal_menu.h"
 #include "portal_rex/run_rules.h"
 #include "portal_rex/soul_gems.h"
@@ -99,6 +104,26 @@ constexpr GemLevel kGemLevels[] = {
 };
 
 std::filesystem::path g_user_data;  // set before the game runs
+
+// The save being played, for a run per save (run_rules.h RunsPerSave): the game opens its slot as
+// save:\SLOT.DAT, a link to the slot's own folder, mounted when the game opens that slot (the SDK's
+// ContentManager: a host folder device, <user data>\<profile>\415608AB\00000001\<slot>). It
+// opens it when a save is loaded, when a new game makes one, and each time it saves; the last one
+// opened is the one played. Runs on the thread that opened the file: only a path compare for every
+// other file.
+void OnOpenedSave(std::string_view path) {
+  constexpr std::string_view kSlotFile = "slot.dat";
+  if (path.size() < kSlotFile.size()) return;
+  const std::string_view tail = path.substr(path.size() - kSlotFile.size());
+  for (size_t i = 0; i < tail.size(); ++i) {
+    if (std::tolower(static_cast<unsigned char>(tail[i])) != kSlotFile[i]) return;
+  }
+  rex::system::KernelState* kernel = REX_KERNEL_STATE();
+  if (!kernel || !kernel->file_system()) return;
+  const auto* entry = dynamic_cast<const rex::filesystem::HostPathEntry*>(kernel->file_system()->ResolvePath(path));
+  if (!entry) return;
+  skylanders::run::PlayingSave(entry->host_path().parent_path());
+}
 
 // The slot saves: <user data>\<profile>\415608AB\00000001\<slot>\SLOT.DAT. Runs on the lib's watcher thread:
 // nothing here may throw (a range-for's ++ on a directory_iterator does when the walk fails), so increment(ec).
@@ -189,6 +214,8 @@ void InstallWhere(const std::filesystem::path& game_data_root, const std::filesy
   std::sort(g_story_levels.begin(), g_story_levels.end());
   skylanders::run::SetStoryLevels(g_story_levels);
   skylanders::WatchSoulGemSaves(&SlotFiles, &GemFinds);
+  skylanders::run::RunsPerSave();
+  skylanders::AddFileWatcher(&OnOpenedSave);
 }
 
 }  // namespace ssarecomp

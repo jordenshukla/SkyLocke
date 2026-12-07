@@ -1,8 +1,16 @@
 # Nuzlocke and SkyLocke
 
 Two challenge runs, off by default, in the portal menu's **Options** (Start in the menu). They sit on
-top of the other run rules (Soul Gem run, team size per level) and share the run file with them:
-`soul_gem_run.txt` in the figures folder, one run for all six games.
+top of the other run rules (Soul Gem run, team size per level) and share the run file with them.
+
+**One run per game save** (2026-12-07): in Spyro's Adventure the run file is `challenge_run.txt` in
+the folder of the save being played (`<user data>\<profile>\415608AB\00000001\<slot>`, next to
+its `SLOT.DAT`). Each save has its own run: party, fallen, credits, shops and challenge; a new game
+starts a new run, and deleting a save deletes its run. The save is known when the game opens its
+`SLOT.DAT` (loading it, starting a new game in it, saving): `src/hooks/where_hook.cpp`
+`OnOpenedSave` looks up the slot folder the game mounted, and the log says "Run: playing the save in
+...". Until then there is no run: the shop sells nothing and nothing is written. The other five
+games still keep one run for all of them, `soul_gem_run.txt` in the figures folder.
 
 ## Nuzlocke
 
